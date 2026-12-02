@@ -1,0 +1,16 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow498254.mathoverflow_498254",
+    "Mathoverflow498254.mathoverflow_498254_sharp",
+    "Mathoverflow498254.mathoverflow_498254_d_eq_one"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

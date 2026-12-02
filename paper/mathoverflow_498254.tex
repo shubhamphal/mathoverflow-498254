@@ -1,0 +1,646 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[margin=1.1in]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\emergencystretch}{1.5em}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\DeclareMathOperator{\im}{Im}
+\DeclareMathOperator{\re}{Re}
+\DeclareMathOperator{\ord}{ord}
+\DeclareMathOperator{\Res}{Res}
+\newcommand{\lcode}[1]{\texttt{#1}}
+\newcommand{\leandecl}[2]{\lcode{#1} (line~#2)}
+
+\title[Poles of Exponential Series with Fractional-Power Frequencies]{Poles of Exponential Series with Frequencies $n^{1/d}$:\\A Resolution of MathOverflow Question 498254}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+\date{December 2026}
+
+\subjclass[2020]{Primary 30B50, 30D30; Secondary 11M41}
+\keywords{Dirichlet and exponential series, meromorphic continuation, polar rays, Gaussian Laplace transform, Bernoulli numbers, Lean 4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+In MathOverflow question~498254, R.~Furman asked whether, for an integer $d \ge 1$ and an exponential series $f(z) = \sum_{n=1}^{\infty} a_n \exp(i n^{1/d} z)$ ($\im z > 0$) admitting a meromorphic continuation to $\C$ whose simple poles lie on finitely many closed half-rays $\R_{\ge 0}\cdot\omega$ ($\omega \in \C \setminus \{0\}$), every pole $z$ must satisfy $\im(z^d) = 0$.
+We give a self-contained elementary proof that the series $F(s) = \sum_{n=1}^{\infty} n^{-1/2} e^{-s\sqrt{n}}$ ($\re s > 0$) decomposes as $F(s) = 2/s + E(s)$ with $E : \C \to \C$ entire, and deduce the sharp dichotomy between $d = 1$ and $d = 2$.
+For $d = 2$, taking $a_n = n^{-1/2} e^{-(1+i)\sqrt{n}}$ disproves the conjecture via a unique simple pole at $z_0 = 1 - i$ satisfying $\im(z_0^2) = -2 \ne 0$; moreover, taking $a_n = n^{-1/2}(1 + e^{-(1+i)\sqrt{n}})$ gives $|a_n| \le 2/\sqrt{n}$, exact open half-plane of convergence $\{\im z > 0\}$, and simple poles precisely at $\{0, 1 - i\}$, both on the single ray $\R_{\ge 0}(1 - i)$.
+For $d = 1$, by contrast, every pole (of arbitrary multiplicity) satisfies $\im z = 0$ by $2\pi$-periodicity.
+We also note extensions to all $d \ge 2$ and to infinitely many simple poles on a single ray.
+All main theorems and supporting lemmas are formally verified in Lean~4 against Mathlib without custom axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}\label{sec:intro}
+
+Let $d \ge 1$ be an integer and let $(a_n)_{n \ge 1}$ be a sequence of complex numbers such that the exponential series
+\begin{equation}\label{eq:exp-series}
+  f(z) = \sum_{n=1}^{\infty} a_n \exp\!\bigl(i n^{1/d} z\bigr)
+\end{equation}
+converges for every $z$ in the open upper half-plane $\mathbb{H} = \{z \in \C : \im z > 0\}$.
+When $d = 1$, equation~\eqref{eq:exp-series} is a Fourier series in $q = e^{iz}$, so any meromorphic continuation of $f$ to $\C$ is $2\pi$-periodic; if its poles are confined to finitely many closed half-rays $\R_{\ge 0}\cdot\omega$ ($\omega \in \C \setminus \{0\}$) emanating from the origin, horizontal translation forces every pole to lie on the real axis.
+When $d \ge 2$ and the coefficients $(a_n)$ come from an $L$-function in the Selberg class, the series~\eqref{eq:exp-series} (with $-2\pi z$ in place of $z$) is the standard nonlinear twist studied extensively by Kaczorowski and Perelli~\cite{KP1999,KP2005}, whose polar geometry is governed by the functional equation and degree of the underlying $L$-function.
+
+Motivated by the case of general coefficients $(a_n)$ without an assumed Euler product or functional equation, R.~Furman posed the following problem on MathOverflow~\cite{Furman2025}: if $d \ge 1$ and the series~\eqref{eq:exp-series} extends meromorphically to $\C$ with only simple poles, all contained in finitely many closed half-rays $\R_{\ge 0}\cdot\omega$ ($\omega \ne 0$), must every pole $z$ of $f$ satisfy $\im(z^d) = 0$ (equivalently, lie on a $d$-th root of $\R$)?
+
+In this paper we resolve Furman's question in the negative already at $d = 2$ with poles confined to a single ray, including in the sharp regime where the coefficients obey $|a_n| = O(n^{-1/2})$ and the open half-plane of convergence is precisely $\mathbb{H}$, and we establish the contrasting positive result for $d = 1$ for poles of arbitrary order.
+
+To state our results in exact correspondence with the Lean~4 formalization, for $d \in \N$, $a : \N \to \C$, and $z \in \C$, define the $(n+1)$-st series term (\leandecl{term}{51}) by
+\begin{equation}\label{eq:term-def}
+  T_{d,a,z}(n) := a_{n+1} \exp\!\bigl(i (n + 1)^{1/d} z\bigr) \qquad (n \in \N).
+\end{equation}
+For a function $f : \C \to \C$ meromorphic on $\C$ and a point $z \in \C$, write $\ord_z(f) \in \Z \cup \{+\infty\}$ for the meromorphic order of $f$ at $z$ (so $\ord_z(f) < 0$ if and only if $z$ is a pole of $f$, and $\ord_z(f) = -1$ if and only if $z$ is a simple pole, with $\ord_z(f) = +\infty$ when $f$ vanishes identically near $z$).
+
+\begin{theorem}[Disproof of Furman's conjecture; \leandecl{mathoverflow\_\allowbreak{}498254}{1235}]\label{thm:main}
+It is not the case that for every integer $d \ge 1$, every sequence $a : \N \to \C$, and every meromorphic function $f : \C \to \C$ such that
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+  \item $\sum_{n=0}^{\infty} T_{d,a,z}(n) = f(z)$ for all $z \in \C$ with $\im z > 0$,
+  \item every pole of $f$ is simple \textup{(}$\ord_z(f) < 0 \implies \ord_z(f) = -1$\textup{)}, and
+  \item there exists a finite set $\Omega \subset \C$ such that every pole $z$ of $f$ has the form $z = t\omega$ for some $\omega \in \Omega \setminus \{0\}$ and $t \in \R_{\ge 0}$,
+\end{enumerate}
+every pole $z$ of $f$ satisfies $\im(z^d) = 0$.
+Explicitly, for $d = 2$ and
+\[
+  a_n = \frac{\exp\!\bigl(-(1 + i)\sqrt{n}\bigr)}{\sqrt{n}} \qquad (n \ge 1),
+\]
+the series $\sum_{n=1}^{\infty} a_n \exp(i\sqrt{n}\,z)$ converges on $\{\im z > 0\}$ \textup{(}indeed on $\{\im z > -1\}$\textup{)} and extends to a meromorphic function $f$ on $\C$ whose unique pole is a simple pole at $z_0 = 1 - i$ \textup{(}of residue $2i$\textup{)}, lying on the single ray $\R_{\ge 0}(1 - i)$, whereas $\im(z_0^2) = \im(-2i) = -2 \ne 0$.
+\end{theorem}
+
+In Theorem~\ref{thm:main} the coefficients decay like $e^{-\sqrt{n}}$, so the half-plane of convergence $\{\im z > -1\}$ strictly contains $\mathbb{H}$ and the pole $z_0 = 1 - i$ sits on its boundary.
+Adding the unshifted sequence $n^{-1/2}$ places a second simple pole at the origin $0 = 0\cdot(1 - i)$ without introducing any new polar ray, thereby enforcing polynomial coefficient decay and pinning the open half-plane of convergence to $\mathbb{H}$ itself.
+
+\begin{theorem}[Sharp convergence half-plane and single-ray strengthening; \leandecl{mathoverflow\_\allowbreak{}498254\_\allowbreak{}sharp}{1345}]\label{thm:sharp}
+For $d = 2$, $z_0 = 1 - i$, and
+\[
+  a_n = \frac{1 + \exp\!\bigl(-(1 + i)\sqrt{n}\bigr)}{\sqrt{n}} \qquad (n \ge 1),
+\]
+there exists a meromorphic function $f : \C \to \C$ with the following properties:
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+  \item $|a_n| \le 2/\sqrt{n}$ for every integer $n \ge 1$;
+  \item $\sum_{n=0}^{\infty} T_{2,a,z}(n) = f(z)$ for every $z \in \C$ with $\im z > 0$;
+  \item $\sum_{n=0}^{\infty} T_{2,a,z}(n)$ diverges for every $z \in \C$ with $\im z < 0$;
+  \item the pole set $\{z \in \C : \ord_z(f) < 0\}$ equals $\{0, 1 - i\}$, and $\ord_0(f) = \ord_{1-i}(f) = -1$;
+  \item every pole $z$ of $f$ lies on the single ray $\R_{\ge 0}(1 - i)$ \textup{(}at $t = 0$ and $t = 1$\textup{)}, while $\ord_{1-i}(f) < 0$ and $\im\bigl((1 - i)^2\bigr) = -2 \ne 0$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Positive dichotomy for $d = 1$; \leandecl{mathoverflow\_\allowbreak{}498254\_\allowbreak{}d\_\allowbreak{}eq\_\allowbreak{}one}{1533}]\label{thm:d1}
+Let $a : \N \to \C$ and let $f : \C \to \C$ be meromorphic on $\C$ such that $\sum_{n=0}^{\infty} T_{1,a,z}(n) = f(z)$ for all $z \in \C$ with $\im z > 0$.
+If there exists a finite set $\Omega \subset \C$ such that every pole $z$ of $f$ \textup{(}of arbitrary multiplicity\textup{)} has the form $z = t\omega$ for some $\omega \in \Omega \setminus \{0\}$ and $t \in \R_{\ge 0}$, then every pole $z$ of $f$ satisfies $\im z = 0$.
+\end{theorem}
+
+The analytical core of Theorems~\ref{thm:main} and~\ref{thm:sharp} is the global decomposition of the auxiliary series
+\begin{equation}\label{eq:F-def}
+  F(s) := \sum_{n=1}^{\infty} \frac{e^{-s\sqrt{n}}}{\sqrt{n}} = \frac{2}{s} + E(s) \qquad (\re s > 0),
+\end{equation}
+where $E : \C \to \C$ is an entire function (Proposition~\ref{prop:complex-series}).
+Classically, one can derive~\eqref{eq:F-def} from the Mellin--Cahen integral together with the meromorphic continuation and functional equation of the Riemann zeta function $\zeta(w)$ (see Remark~\ref{rem:general-d}).
+To make both the paper and its Lean~4 formalization completely self-contained, contour-free, and independent of $\zeta(w)$, we give a direct real-variable proof via a Gaussian Laplace transform identity and an integration-by-parts recurrence for the incomplete Gaussian moments
+\[
+  J_k(s) = \int_1^{\infty} e^{-s^2 u^2 / 4}\, u^{-(2k+2)}\,du \qquad (k \ge 0).
+\]
+Splitting off the compact integral on $[0, 1]$ cancels the unique $1/s$ singularity in $J_0(s)$ and reveals each $J_k$ as an entire function of $s$ satisfying a uniform bound on every disk $|s| \le R$ across all $k \ge 0$, without any sectorial restriction on $\re(s^2)$.
+Expanding the Bernoulli kernel $x/(e^x - 1) - 1$ at $x = 1/u^2$ on $(1, \infty)$ then produces $E(s)$ globally on $\C$ by the Weierstrass $M$-test.
+
+\subsection*{Organization}
+Section~\ref{sec:entire} constructs the Bernoulli expansion, the entire functions $J_k$, and the entire remainder $E$.
+Section~\ref{sec:laplace} proves the Gaussian Laplace identity and establishes~\eqref{eq:F-def} first on $(0, \infty)$ and then on $\{\re s > 0\}$.
+Section~\ref{sec:proofs} deduces Theorems~\ref{thm:main}, \ref{thm:sharp}, and~\ref{thm:d1}.
+Section~\ref{sec:remarks} discusses extensions to every $d \ge 2$, infinitely many poles on a single ray, and the relation to arithmetic nonlinear twists, and Section~\ref{sec:lean} summarizes the Lean~4 formalization.
+
+\section{The Bernoulli Expansion and the Entire Remainder}\label{sec:entire}
+
+\subsection{The Bernoulli Maclaurin series on \texorpdfstring{$(0, 1]$}{(0, 1]}}
+
+Define $B : \C \to \C$ (\leandecl{bernGen}{59}) by
+\[
+  B(z) := \begin{cases}
+    1, & z = 0, \\
+    \dfrac{z}{e^z - 1}, & z \ne 0.
+  \end{cases}
+\]
+
+\begin{lemma}[Real Bernoulli expansion; \leandecl{exists\_\allowbreak{}bern\_\allowbreak{}series}{102}]\label{lem:bern}
+There exists a sequence $(b_k)_{k \ge 0}$ of real numbers such that $\sum_{k=0}^{\infty} |b_k| < \infty$ and
+\begin{equation}\label{eq:bern-series}
+  \frac{x}{e^x - 1} - 1 = \sum_{k=0}^{\infty} b_k x^{k+1} \qquad \text{for every } x \in (0, 1].
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+If $z \in \C$ satisfies $0 < |z| < 4$, then $e^z \ne 1$: indeed $e^z = 1$ implies $z = 2\pi i m$ for some $m \in \Z \setminus \{0\}$, whence $|z| = 2\pi |m| \ge 2\pi > 4$ (\leandecl{exp\_\allowbreak{}ne\_\allowbreak{}one\_\allowbreak{}of\_\allowbreak{}norm\_\allowbreak{}lt\_\allowbreak{}four}{62}).
+Thus $B$ is holomorphic on $\{z \in \C : 0 < |z| < 4\}$.
+Since $\lim_{z \to 0} (e^z - 1)/z = 1 \ne 0$, we also have $\lim_{z \to 0} B(z) = 1 = B(0)$, so $B$ is continuous at $0$ and hence holomorphic on the entire open disk $D_4 = \{z \in \C : |z| < 4\}$ by Riemann's removable singularity theorem (\leandecl{differentiableOn\_\allowbreak{}bernGen}{77}).
+
+Because $B$ is holomorphic on a neighborhood of the closed disk $\{|z| \le 3\}$, its Maclaurin expansion $B(z) = \sum_{m=0}^{\infty} c_m z^m$ converges on $\{|z| < 3\}$ with $c_0 = B(0) = 1$.
+In particular, $\sum_{m=0}^{\infty} |c_m|\, 2^m < \infty$ since $2 < 3$.
+Set $b_k := \re(c_{k+1})$ for $k \ge 0$ (\leandecl{bernCoeff}{550}).
+For every $k \ge 0$ we have $|b_k| \le |c_{k+1}| \le |c_{k+1}|\, 2^{k+1}$ (as $2^{k+1} \ge 1$), so $\sum_{k=0}^{\infty} |b_k| < \infty$ by comparison (\leandecl{bernCoeff\_\allowbreak{}summable}{552}).
+Finally, for any $x \in (0, 1]$ we have $|x| \le 1 < 3$ and $x \ne 0$, so
+\[
+  \frac{x}{e^x - 1} - 1 = B(x) - c_0 = \sum_{k=0}^{\infty} c_{k+1} x^{k+1}.
+\]
+Taking real parts term-by-term and noting that $x^{k+1} \in \R$ yields~\eqref{eq:bern-series} (\leandecl{bernCoeff\_\allowbreak{}hasSum}{555}).
+\end{proof}
+
+\subsection{Compact parametric Gaussian integrals}
+
+\begin{lemma}[Compact Gaussian transforms; \leandecl{differentiable\_\allowbreak{}intervalIntegral\_\allowbreak{}exp\_\allowbreak{}mul}{167}]\label{lem:compact-holo}
+Let $h : \R \to \R$ be Borel measurable on $[0, 1]$ with $|h(t)| \le C$ for all $t \in (0, 1]$ and some constant $C \ge 0$.
+Then the function
+\[
+  H(s) := \int_0^1 \exp\!\left(-\frac{s^2 t^2}{4}\right) h(t)\,dt \qquad (s \in \C)
+\]
+is entire on $\C$.
+\end{lemma}
+
+\begin{proof}
+Fix $s_0 \in \C$ and set $R := |s_0| + 1$.
+For every $s$ in the open disk $|s - s_0| < 1$ we have $|s| \le R$, and for every $t \in (0, 1]$ the map $s \mapsto g(s, t) := \exp(-s^2 t^2 / 4)\, h(t)$ is complex differentiable with derivative
+\[
+  \frac{\partial g}{\partial s}(s, t) = -\frac{s t^2}{2} \exp\!\left(-\frac{s^2 t^2}{4}\right) h(t).
+\]
+Since $\re(-s^2 t^2 / 4) \le |s|^2 t^2 / 4 \le R^2 / 4$ and $t^2 \le 1$ on $(0, 1]$, we obtain the $s$-independent integrable dominating bound
+\[
+  \left|\frac{\partial g}{\partial s}(s, t)\right| \le \frac{R}{2}\, e^{R^2 / 4}\, C
+\]
+for almost every $t \in (0, 1]$ (with respect to Lebesgue measure).
+By complex differentiation under the integral sign on $(0, 1]$, $H$ is complex differentiable at $s_0$.
+As $s_0 \in \C$ was arbitrary, $H$ is entire.
+\end{proof}
+
+\subsection{Entire continuation of the Gaussian tail moments}
+
+Define the sequence of functions $J_k : \C \to \C$ ($k \in \N$, \leandecl{tailJ}{252}) recursively by
+\begin{align}
+  J_0(s) &:= e^{-s^2 / 4} - \frac{\sqrt{\pi}}{2}\, s + \frac{s^2}{2} \int_0^1 e^{-s^2 t^2 / 4}\,dt, \label{eq:J0-def} \\
+  J_{k+1}(s) &:= \frac{e^{-s^2 / 4} - \tfrac{1}{2} s^2 J_k(s)}{2k + 3} \qquad (k \ge 0). \label{eq:Jk-rec}
+\end{align}
+
+\begin{lemma}[Entirety and uniform disk bounds for $J_k$; \leandecl{differentiable\_\allowbreak{}tailJ}{259}, \leandecl{norm\_\allowbreak{}tailJ\_\allowbreak{}uniform\_\allowbreak{}bound}{280}]\label{lem:tailJ-entire}
+Every $J_k : \C \to \C$ \textup{(}$k \ge 0$\textup{)} is entire.
+Moreover, for every $R \ge 0$ there exists $M_R \ge 0$ such that
+\begin{equation}\label{eq:Jk-bound}
+  |J_k(s)| \le M_R \qquad \text{for all } k \in \N \text{ and all } s \in \C \text{ with } |s| \le R.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Applying Lemma~\ref{lem:compact-holo} with $h \equiv 1$ shows that $s \mapsto \int_0^1 e^{-s^2 t^2/4}\,dt$ is entire; hence $J_0$ is entire, and by induction on~\eqref{eq:Jk-rec} every $J_k$ is entire (since $2k + 3 \ne 0$).
+
+Now fix $R \ge 0$ and put $D_R := \{s \in \C : |s| \le R\}$.
+Choose an integer $K \in \N$ with $K > R^2 / 2$.
+Since $D_R$ is compact and nonempty and each $J_k$ is continuous, for each $k \in \{0, \dots, K\}$ there exists $C_k \ge 0$ such that $|J_k(s)| \le C_k$ for all $s \in D_R$.
+Set
+\[
+  M_R := \max\!\bigl\{2 e^{R^2 / 4},\, C_0,\, C_1,\, \dots,\, C_K\bigr\} > 0.
+\]
+We prove $|J_k(s)| \le M_R$ for all $s \in D_R$ by induction on $k$.
+For $k = 0$ this holds since $C_0 \le M_R$.
+Suppose $|J_k(s)| \le M_R$ holds for a given $k \ge 0$.
+If $k + 1 \le K$, then $|J_{k+1}(s)| \le C_{k+1} \le M_R$ directly.
+If $k + 1 > K$, then $k \ge K > R^2 / 2$, and for every $s \in D_R$ we have $|e^{-s^2/4}| = e^{\re(-s^2/4)} \le e^{R^2/4} \le \tfrac{1}{2} M_R$ and $\tfrac{1}{2}|s|^2 \le \tfrac{1}{2} R^2 \le k$.
+Therefore~\eqref{eq:Jk-rec} yields
+\[
+  |J_{k+1}(s)| \le \frac{e^{R^2/4} + \tfrac{1}{2} R^2 |J_k(s)|}{2k + 3}
+  \le \frac{\tfrac{1}{2} M_R + k M_R}{2k + 3}
+  = \frac{k + \tfrac{1}{2}}{2k + 3}\, M_R \le M_R,
+\]
+since $k + \tfrac{1}{2} \le 2k + 3$ for all $k \ge 0$.
+\end{proof}
+
+\begin{lemma}[Identification of $J_k$ on $(0, \infty)$; \leandecl{tailJ\_\allowbreak{}eq\_\allowbreak{}real\_\allowbreak{}integral}{347}]\label{lem:tailJ-real}
+For every $k \in \N$ and every real $s > 0$,
+\begin{equation}\label{eq:Jk-real}
+  J_k(s) = \int_1^{\infty} e^{-s^2 u^2 / 4}\, u^{-(2k+2)}\,du.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Fix $s > 0$, so $s^2 / 4 > 0$.
+For every real exponent $m \le 0$ and every $u \in (1, \infty)$ we have $0 < u^m \le 1$, so $u \mapsto e^{-s^2 u^2 / 4} u^m$ is dominated on $(1, \infty)$ by the integrable Gaussian $u \mapsto e^{-s^2 u^2 / 4}$ and is therefore integrable on $(1, \infty)$.
+
+For each integer $r \ge 0$, define $P_r, Q_r : \R \to \R$ on $[1, \infty)$ by
+\[
+  P_r(u) := e^{-s^2 u^2 / 4}, \qquad Q_r(u) := -\frac{u^{-(2r+1)}}{2r + 1}.
+\]
+On $[1, \infty)$, $P_r$ and $Q_r$ have derivatives $P_r'(u) = -\tfrac{1}{2} s^2 u\, e^{-s^2 u^2 / 4}$ and $Q_r'(u) = u^{-(2r+2)}$, so
+\[
+  P_r(u) Q_r'(u) = e^{-s^2 u^2/4}\, u^{-(2r+2)}, \qquad
+  P_r'(u) Q_r(u) = \frac{s^2}{2(2r + 1)}\, e^{-s^2 u^2/4}\, u^{-2r},
+\]
+both of which are integrable on $(1, \infty)$.
+Moreover, $P_r(1) Q_r(1) = -e^{-s^2/4} / (2r + 1)$ and $\lim_{u \to +\infty} P_r(u) Q_r(u) = 0$.
+Integrating by parts on $(1, \infty)$ gives
+\begin{equation}\label{eq:ibp}
+  \int_1^{\infty} e^{-s^2 u^2 / 4}\, u^{-(2r+2)}\,du
+  = \frac{1}{2r + 1}\!\left(e^{-s^2/4} - \frac{s^2}{2} \int_1^{\infty} e^{-s^2 u^2 / 4}\, u^{-2r}\,du\right).
+\end{equation}
+
+We now verify~\eqref{eq:Jk-real} by induction on $k$.
+For $k = 0$, the standard half-line Gaussian integral gives
+\[
+  \int_0^{\infty} e^{-s^2 u^2 / 4}\,du = \frac{1}{2}\sqrt{\frac{\pi}{s^2 / 4}} = \frac{\sqrt{\pi}}{s},
+\]
+so splitting $(0, \infty) = (0, 1] \cup (1, \infty)$ and substituting into~\eqref{eq:ibp} with $r = 0$ yields
+\[
+  \int_1^{\infty} e^{-s^2 u^2 / 4}\, u^{-2}\,du
+  = e^{-s^2/4} - \frac{s^2}{2}\!\left(\frac{\sqrt{\pi}}{s} - \int_0^1 e^{-s^2 t^2 / 4}\,dt\right)
+  = J_0(s),
+\]
+as the factor $s > 0$ cancels against $s^2 / 2$.
+For the inductive step, assuming~\eqref{eq:Jk-real} holds for $k$, applying~\eqref{eq:ibp} with $r = k + 1$ (so $2r = 2k + 2$ and $2r + 1 = 2k + 3$) gives
+\[
+  \int_1^{\infty} e^{-s^2 u^2 / 4}\, u^{-(2k+4)}\,du
+  = \frac{e^{-s^2/4} - \tfrac{1}{2} s^2 J_k(s)}{2k + 3}
+  = J_{k+1}(s). \qedhere
+\]
+\end{proof}
+
+\subsection{Definition and entirety of \texorpdfstring{$E(s)$}{E(s)}}
+
+Define the low-frequency kernel $K_{\mathrm{low}} : \R \to \R$ (\leandecl{kernelLow}{507}) by
+\[
+  K_{\mathrm{low}}(v) := \begin{cases}
+    -1, & v \le 0, \\
+    \dfrac{1}{v^2\bigl(e^{1/v^2} - 1\bigr)} - 1, & v > 0.
+  \end{cases}
+\]
+For every $v > 0$, put $x = 1/v^2 > 0$; the elementary inequality $e^x \ge 1 + x$ implies $0 < 1/\bigl(v^2(e^{1/v^2} - 1)\bigr) = x/(e^x - 1) \le 1$, so $-1 \le K_{\mathrm{low}}(v) \le 0$ and in particular $|K_{\mathrm{low}}(v)| \le 1$ for all $v \in \R$ (\leandecl{kernelLow\_\allowbreak{}bound}{510}), and $K_{\mathrm{low}}$ is Borel measurable (\leandecl{kernelLow\_\allowbreak{}measurable}{530}).
+
+With $(b_k)_{k \ge 0}$ as in Lemma~\ref{lem:bern}, define $E : \C \to \C$ (\leandecl{entireRem}{560}) by
+\begin{equation}\label{eq:E-def}
+  E(s) := \frac{2}{\sqrt{\pi}}\!\left(\int_0^1 e^{-s^2 v^2 / 4}\, K_{\mathrm{low}}(v)\,dv + \sum_{k=0}^{\infty} b_k J_k(s)\right).
+\end{equation}
+
+\begin{proposition}[Entirety of $E$; \leandecl{differentiable\_\allowbreak{}entireRem}{565}]\label{prop:E-entire}
+The series in~\eqref{eq:E-def} converges absolutely and locally uniformly on $\C$, and $E : \C \to \C$ is an entire function.
+\end{proposition}
+
+\begin{proof}
+The integral $s \mapsto \int_0^1 e^{-s^2 v^2/4} K_{\mathrm{low}}(v)\,dv$ is entire by Lemma~\ref{lem:compact-holo} (with $C = 1$).
+For the series, given any $s_0 \in \C$, set $R := |s_0| + 1$ and let $M_R \ge 0$ be the uniform constant of Lemma~\ref{lem:tailJ-entire}.
+For every $s$ in the open disk $|s - s_0| < 1$ we have $|s| \le R$, so $|b_k J_k(s)| \le M_R |b_k|$ for all $k \ge 0$.
+Because $\sum_{k=0}^{\infty} M_R |b_k| < \infty$ by Lemma~\ref{lem:bern}, the partial sums $\sum_{k=0}^{N-1} b_k J_k$ are entire and converge uniformly on $\{|s - s_0| < 1\}$ by the Weierstrass $M$-test.
+Their limit is therefore holomorphic at $s_0$ for every $s_0 \in \C$, so $E$ is entire.
+\end{proof}
+
+\section{Gaussian Laplace Representation and Global Decomposition}\label{sec:laplace}
+
+\begin{lemma}[Gaussian Laplace identity; \leandecl{gaussian\_\allowbreak{}laplace\_\allowbreak{}integral}{593}]\label{lem:laplace}
+For all real numbers $a > 0$ and $b > 0$,
+\begin{equation}\label{eq:laplace}
+  \frac{2}{\sqrt{\pi}} \int_0^{\infty} \exp\!\left(-a^2 t^2 - \frac{b^2}{t^2}\right) dt = \frac{e^{-2ab}}{a}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Set $h(t) := \exp\bigl(-(at - b/t)^2\bigr)$ for $t > 0$.
+For every $t > 0$, completing the square gives $a^2 t^2 + b^2/t^2 = 2ab + (at - b/t)^2$, so the integral on the left-hand side of~\eqref{eq:laplace} equals $e^{-2ab}\, I$, where $I := \int_0^{\infty} h(t)\,dt$.
+It therefore suffices to show $I = \sqrt{\pi}/(2a)$.
+
+First, on $(0, \infty)$ we have $h(t) = e^{2ab} e^{-a^2 t^2 - b^2/t^2} \le e^{2ab} e^{-a^2 t^2}$, so $t \mapsto a h(t)$ is integrable on $(0, \infty)$.
+Next, consider the smooth involution $\psi(t) := b/(at)$ on $(0, \infty)$, which satisfies $\psi(\psi(t)) = t$, $\psi'(t) = -b/(a t^2)$, and
+\[
+  h\bigl(\psi(t)\bigr) = \exp\!\left(-\left(\frac{b}{t} - at\right)^2\right) = h(t).
+\]
+Changing variables via $u = \psi(t)$ on $(0, \infty)$ yields
+\[
+  \int_0^{\infty} \frac{b}{t^2}\, h(t)\,dt
+  = a \int_0^{\infty} |\psi'(t)|\, h\bigl(\psi(t)\bigr)\,dt
+  = a \int_0^{\infty} h(u)\,du = a I,
+\]
+and the same bound shows that $t \mapsto (b/t^2) h(t)$ is integrable on $(0, \infty)$.
+
+Finally, consider $\varphi(t) := at - b/t$ for $t > 0$.
+Its derivative is $\varphi'(t) = a + b/t^2 > 0$, so $\varphi$ is strictly increasing on $(0, \infty)$, and $\varphi((0, \infty)) = \R$: for any $w \in \R$, the positive root $t = \bigl(w + \sqrt{w^2 + 4ab}\bigr)/(2a) > 0$ satisfies $a t^2 - w t - b = 0$, i.e., $\varphi(t) = w$.
+Changing variables via $w = \varphi(t)$ therefore gives
+\[
+  2a I = \int_0^{\infty} a h(t)\,dt + \int_0^{\infty} \frac{b}{t^2}\, h(t)\,dt
+  = \int_0^{\infty} \varphi'(t)\, e^{-\varphi(t)^2}\,dt
+  = \int_{-\infty}^{\infty} e^{-w^2}\,dw = \sqrt{\pi},
+\]
+whence $I = \sqrt{\pi}/(2a)$ and~\eqref{eq:laplace} follows.
+\end{proof}
+
+\begin{lemma}[Decomposition on the positive real axis; \leandecl{real\_\allowbreak{}series\_\allowbreak{}eq}{771}]\label{lem:real-series}
+For every real number $s > 0$,
+\begin{equation}\label{eq:real-series}
+  \sum_{n=0}^{\infty} \frac{e^{-s\sqrt{n+1}}}{\sqrt{n+1}} = \frac{2}{s} + E(s).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Fix $s > 0$.
+Applying Lemma~\ref{lem:laplace} with $a = \sqrt{n+1} > 0$ and $b = s/2 > 0$ writes each summand ($n \ge 0$) as
+\[
+  \frac{e^{-s\sqrt{n+1}}}{\sqrt{n+1}} = \frac{2}{\sqrt{\pi}} \int_0^{\infty} f_n(t)\,dt,
+  \qquad f_n(t) := e^{-(n+1) t^2}\, e^{-s^2 / (4 t^2)}.
+\]
+For every $t > 0$ we have $0 < e^{-t^2} < 1$, so summing the geometric series gives
+\[
+  \sum_{n=0}^{\infty} f_n(t)
+  = \frac{e^{-t^2}}{1 - e^{-t^2}}\, e^{-s^2/(4t^2)}
+  = \frac{e^{-s^2/(4t^2)}}{e^{t^2} - 1} =: g(t).
+\]
+Let us check that $g \in L^1((0, \infty))$: for $t \in (0, 1]$, we have $e^{t^2} - 1 \ge t^2$ and, putting $y = s^2/(4t^2) > 0$, $e^y \ge 1 + y$, so
+\[
+  0 \le g(t) \le \frac{1}{t^2\bigl(1 + s^2/(4t^2)\bigr)} = \frac{4}{4t^2 + s^2} \le \frac{4}{s^2},
+\]
+giving integrability on $(0, 1]$; for $t \in (1, \infty)$, $e^{t^2} - 1 = e^{t^2}(1 - e^{-t^2}) \ge e^{t^2}(1 - e^{-1})$ and $e^{-s^2/(4t^2)} \le 1$, so $0 \le g(t) \le (1 - e^{-1})^{-1} e^{-t^2}$, giving integrability on $(1, \infty)$.
+Since $f_n \ge 0$, Tonelli's theorem (monotone convergence) yields $\sum_{n=0}^{\infty} \int_0^{\infty} f_n(t)\,dt = \int_0^{\infty} g(t)\,dt$.
+
+Substituting $t = 1/u$ on $(0, \infty)$ transforms this integral into
+\[
+  \int_0^{\infty} g(t)\,dt = \int_0^{\infty} G(u)\,du,
+  \qquad G(u) := \frac{e^{-s^2 u^2 / 4}}{u^2\bigl(e^{1/u^2} - 1\bigr)}.
+\]
+Put $G_0(u) := e^{-s^2 u^2 / 4}$.
+On $(0, \infty)$, both $G$ and $G_0$ are integrable (as $0 \le G(u) \le G_0(u)$ since $e^{1/u^2} - 1 \ge 1/u^2$), and $\int_0^{\infty} G_0(u)\,du = \sqrt{\pi}/s$.
+Subtracting $G_0$ and splitting $(0, \infty) = (0, 1] \cup (1, \infty)$ gives
+\begin{equation}\label{eq:G-split}
+  \int_0^{\infty} G(u)\,du - \frac{\sqrt{\pi}}{s}
+  = \int_0^1 e^{-s^2 u^2 / 4}\, K_{\mathrm{low}}(u)\,du
+    + \int_1^{\infty} e^{-s^2 u^2 / 4}\!\left(\frac{1/u^2}{e^{1/u^2} - 1} - 1\right) du.
+\end{equation}
+
+For every $u \in (1, \infty)$ we have $x = 1/u^2 \in (0, 1)$, so Lemma~\ref{lem:bern} supplies the pointwise expansion
+\[
+  e^{-s^2 u^2 / 4}\!\left(\frac{1/u^2}{e^{1/u^2} - 1} - 1\right)
+  = \sum_{k=0}^{\infty} b_k\, e^{-s^2 u^2 / 4}\, u^{-(2k+2)}.
+\]
+Since $|b_k\, e^{-s^2 u^2 / 4}\, u^{-(2k+2)}| \le |b_k|\, G_0(u)$ on $(1, \infty)$ and
+\[
+  \sum_{k=0}^{\infty} \int_1^{\infty} |b_k|\, G_0(u)\,du
+  = \left(\int_1^{\infty} G_0(u)\,du\right) \sum_{k=0}^{\infty} |b_k| < \infty,
+\]
+Fubini's theorem (dominated interchange of summation and integration) justifies integrating term-by-term and invoking Lemma~\ref{lem:tailJ-real}:
+\[
+  \int_1^{\infty} e^{-s^2 u^2 / 4}\!\left(\frac{1/u^2}{e^{1/u^2} - 1} - 1\right) du
+  = \sum_{k=0}^{\infty} b_k \int_1^{\infty} e^{-s^2 u^2 / 4}\, u^{-(2k+2)}\,du
+  = \sum_{k=0}^{\infty} b_k J_k(s).
+\]
+Inserting this into~\eqref{eq:G-split}, multiplying by $2/\sqrt{\pi}$ (which turns $\sqrt{\pi}/s$ into $2/s$), and casting to $\C$ establishes~\eqref{eq:real-series}.
+\end{proof}
+
+\begin{proposition}[Decomposition on the right half-plane; \leandecl{complex\_\allowbreak{}series\_\allowbreak{}hasSum}{1076}]\label{prop:complex-series}
+For every $s \in \C$ with $\re s > 0$, the series $\sum_{n=0}^{\infty} (n+1)^{-1/2} e^{-s\sqrt{n+1}}$ converges absolutely and satisfies
+\begin{equation}\label{eq:complex-series}
+  \sum_{n=0}^{\infty} \frac{e^{-s\sqrt{n+1}}}{\sqrt{n+1}} = \frac{2}{s} + E(s).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Define $U := \{s \in \C : \re s > 0\}$, and for each $n \in \N$ put $u_n(s) := (n+1)^{-1/2} e^{-s\sqrt{n+1}}$.
+First observe a uniform Weierstrass bound on every closed half-plane $\{\re s \ge \delta\}$ ($\delta > 0$): for any $y > 0$, the inequality $1 + y/4 \le e^{y/4}$ raised to the fourth power gives $(y/4)^4 \le (1 + y/4)^4 \le e^y$, so $e^{-y} \le 256/y^4$.
+Setting $y = \delta\sqrt{n+1} > 0$ and using $\sqrt{n+1} \ge 1$ yields, whenever $\re s \ge \delta$,
+\begin{equation}\label{eq:weierstrass}
+  |u_n(s)| = \frac{e^{-(\re s)\sqrt{n+1}}}{\sqrt{n+1}}
+  \le e^{-\delta\sqrt{n+1}}
+  \le \frac{256}{\delta^4 (n+1)^2}.
+\end{equation}
+Since $\sum_{n=0}^{\infty} (n+1)^{-2} < \infty$, the series $F(s) := \sum_{n=0}^{\infty} u_n(s)$ converges absolutely for every $s \in U$.
+Moreover, given any $s_0 \in U$, taking $\delta := \tfrac{1}{2}\re s_0 > 0$ gives $\re s \ge \delta$ on the open disk $|s - s_0| < \delta$, so the holomorphic partial sums $\sum_{n=0}^{N-1} u_n$ converge uniformly on $\{|s - s_0| < \delta\}$ by~\eqref{eq:weierstrass}.
+Hence $F$ is holomorphic on $U$.
+
+On the other hand, $G(s) := 2/s + E(s)$ is also holomorphic on $U$ by Proposition~\ref{prop:E-entire} (as $s \ne 0$ on $U$).
+Because $U$ is open and convex (hence connected), $1 \in U$, and $F(x) = G(x)$ for all real $x > 0$ by Lemma~\ref{lem:real-series}, the point $1$ is a non-isolated point of $\{s \in U : F(s) = G(s)\}$ (for instance via $x_m = 1 + 1/(m+1) \to 1$).
+By the identity principle for holomorphic functions, $F(s) = G(s)$ for all $s \in U$, proving~\eqref{eq:complex-series}.
+\end{proof}
+
+\section{Proofs of Theorems~\ref{thm:main}, \ref{thm:sharp}, and~\ref{thm:d1}}\label{sec:proofs}
+
+Note first that for $d = 2$ and every $n \in \N$, $(n+1)^{1/2} = \sqrt{n+1}$, so $T_{2,a,z}(n) = a_{n+1} \exp(i\sqrt{n+1}\, z)$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Set $d := 2$ and $z_0 := 1 - i \in \C$.
+Define $s(z) := (1 + i) - iz = -i(z - z_0)$, so $s(z) = 0$ if and only if $z = z_0$, and $\re s(z) = 1 + \im z$.
+Define $a : \N \to \C$ and $f : \C \to \C$ by
+\[
+  a_n := \frac{e^{-(1+i)\sqrt{n}}}{\sqrt{n}}, \qquad
+  f(z) := \frac{2}{s(z)} + E\bigl(s(z)\bigr) = 2i\,(z - z_0)^{-1} + E\bigl(s(z)\bigr).
+\]
+
+\emph{Convergence on $\mathbb{H}$.}
+For any $z \in \C$ with $\im z > 0$, we have $\re s(z) = 1 + \im z > 0$, and for every $n \in \N$,
+\[
+  T_{2,a,z}(n) = \frac{e^{-(1+i)\sqrt{n+1}}}{\sqrt{n+1}}\, e^{i\sqrt{n+1}\, z}
+  = \frac{e^{-s(z)\sqrt{n+1}}}{\sqrt{n+1}}.
+\]
+Thus $\sum_{n=0}^{\infty} T_{2,a,z}(n) = f(z)$ by Proposition~\ref{prop:complex-series}.
+
+\emph{Meromorphicity and pole structure.}
+By Proposition~\ref{prop:E-entire} and linearity of $s$, the composition $g := E \circ s$ is entire on $\C$; in particular $g$ is analytic at every $z \in \C$, so $\ord_z(g) \ge 0$.
+The function $p(z) := 2i\,(z - z_0)^{-1}$ is holomorphic on $\C \setminus \{z_0\}$ and meromorphic at $z_0$ with $\ord_{z_0}(p) = -1$ (since $2i \ne 0$, the constant $2i$ has order $0$ and $(z - z_0)^{-1}$ has order $-1$).
+Hence $f = p + g$ is meromorphic on $\C$, holomorphic (so $\ord_z(f) \ge 0$) at every $z \ne z_0$, and at $z = z_0$ satisfies
+\[
+  \ord_{z_0}(f) = \min\bigl\{\ord_{z_0}(p),\, \ord_{z_0}(g)\bigr\} = \ord_{z_0}(p) = -1,
+\]
+because $\ord_{z_0}(p) = -1 < 0 \le \ord_{z_0}(g)$.
+Therefore the unique pole of $f$ is $z_0$, which is simple (and has residue $\Res_{z=z_0} f(z) = 2i$).
+
+\emph{Single ray and conclusion.}
+Let $\Omega := \{z_0\}$.
+Since $\re z_0 = 1 \ne 0$, we have $z_0 \ne 0$, and the unique pole $z_0$ satisfies $z_0 = 1 \cdot z_0$ with $1 \ge 0$.
+However, $z_0^2 = (1 - i)^2 = -2i$, so $\im(z_0^2) = -2 \ne 0$.
+This violates the universal assertion of Furman's conjecture.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:sharp}]
+Keep $d := 2$ and $z_0 := 1 - i$, and put $s_0(z) := -iz$ and $s_1(z) := (1 + i) - iz = -i(z - z_0)$.
+Define $a : \N \to \C$ and $f : \C \to \C$ by
+\[
+  a_n := \frac{1 + e^{-(1+i)\sqrt{n}}}{\sqrt{n}}, \qquad
+  f(z) := \frac{2}{s_0(z)} + E\bigl(s_0(z)\bigr) + \frac{2}{s_1(z)} + E\bigl(s_1(z)\bigr).
+\]
+We verify properties (i)--(v) in turn.
+
+\smallskip
+\noindent\emph{(i) Coefficient bound.}
+For every $n \ge 1$, $\sqrt{n} > 0$ and $\re\bigl(-(1 + i)\sqrt{n}\bigr) = -\sqrt{n} \le 0$, so $|e^{-(1+i)\sqrt{n}}| = e^{-\sqrt{n}} \le 1$.
+By the triangle inequality, $|a_n| \le (1 + 1)/\sqrt{n} = 2/\sqrt{n}$.
+
+\smallskip
+\noindent\emph{(ii) Convergence on $\{\im z > 0\}$.}
+If $\im z > 0$, then $\re s_0(z) = \im z > 0$ and $\re s_1(z) = 1 + \im z > 0$.
+Since
+\[
+  T_{2,a,z}(n) = \frac{e^{-s_0(z)\sqrt{n+1}}}{\sqrt{n+1}} + \frac{e^{-s_1(z)\sqrt{n+1}}}{\sqrt{n+1}},
+\]
+adding the two convergent series from Proposition~\ref{prop:complex-series} gives $\sum_{n=0}^{\infty} T_{2,a,z}(n) = f(z)$.
+
+\smallskip
+\noindent\emph{(iii) Divergence on $\{\im z < 0\}$.}
+Fix $z \in \C$ with $\im z < 0$ and put $\delta := -\im z > 0$.
+For every $n \in \N$, we have $\sqrt{n+1} \ge 1$, so $|e^{-(1+i)\sqrt{n+1}}| = e^{-\sqrt{n+1}} \le e^{-1} < 1$, and therefore
+\[
+  \bigl|1 + e^{-(1+i)\sqrt{n+1}}\bigr| \ge 1 - e^{-\sqrt{n+1}} \ge 1 - e^{-1} > 0.
+\]
+Moreover, $|e^{i\sqrt{n+1}\, z}| = e^{\delta\sqrt{n+1}} \ge 1 + \delta\sqrt{n+1} \ge \delta\sqrt{n+1}$.
+Combining these bounds gives
+\[
+  |T_{2,a,z}(n)| = \frac{\bigl|1 + e^{-(1+i)\sqrt{n+1}}\bigr|}{\sqrt{n+1}}\, e^{\delta\sqrt{n+1}}
+  \ge (1 - e^{-1})\,\delta > 0
+\]
+for all $n \in \N$.
+Hence $T_{2,a,z}(n) \not\to 0$ as $n \to \infty$, so $\sum_{n=0}^{\infty} T_{2,a,z}(n)$ is not summable.
+
+\smallskip
+\noindent\emph{(iv) Exact pole set and simplicity.}
+Put $p_0(z) := 2/s_0(z) = 2i z^{-1}$ and $p_1(z) := 2/s_1(z) = 2i (z - z_0)^{-1}$, so $f = p_0 + p_1 + h$ where $h := E \circ s_0 + E \circ s_1$ is entire by Proposition~\ref{prop:E-entire}.
+Since $z_0 \ne 0$:
+\begin{itemize}[nosep]
+  \item For $z \notin \{0, z_0\}$, all three terms $p_0, p_1, h$ are analytic at $z$, so $f$ is analytic at $z$ and $\ord_z(f) \ge 0$.
+  \item At $z = 0$, $\ord_0(p_0) = -1$ whereas $p_1 + h$ is analytic at $0$ (so $\ord_0(p_1 + h) \ge 0$), whence $\ord_0(f) = -1$.
+  \item At $z = z_0$, $\ord_{z_0}(p_1) = -1$ whereas $p_0 + h$ is analytic at $z_0$ (so $\ord_{z_0}(p_0 + h) \ge 0$), whence $\ord_{z_0}(f) = -1$.
+\end{itemize}
+Thus $f$ is meromorphic on $\C$, every pole is simple, and $\{z \in \C : \ord_z(f) < 0\} = \{0, z_0\}$.
+
+\smallskip
+\noindent\emph{(v) Single ray.}
+With $\Omega := \{z_0\}$ ($z_0 \ne 0$), we have $0 = 0\cdot z_0$ ($0 \ge 0$) and $z_0 = 1\cdot z_0$ ($1 \ge 0$), while $\ord_{z_0}(f) = -1 < 0$ and $\im(z_0^2) = -2 \ne 0$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:d1}]
+Put $P := 2\pi > 0$ and define $g(z) := f(z + P) - f(z)$, which is meromorphic on $\C$ because $f$ and $z \mapsto f(z + P)$ are meromorphic on $\C$.
+For every $z \in \C$ with $\im z > 0$, we also have $\im(z + P) = \im z > 0$, and for every $n \in \N$,
+\[
+  T_{1,a,z+P}(n) = a_{n+1} \exp\bigl(i(n+1)(z + 2\pi)\bigr)
+  = a_{n+1} \exp\bigl(i(n+1)z + 2\pi i(n+1)\bigr) = T_{1,a,z}(n),
+\]
+so $f(z + P) = f(z)$ and hence $g(z) = 0$ on the open set $\mathbb{H}$.
+In particular $g$ vanishes on a neighborhood of $i \in \mathbb{H}$, so $\ord_i(g) = +\infty$.
+By the identity theorem for meromorphic functions on the connected space $\C$ (the set $\{w \in \C : \ord_w(g) = +\infty\}$ is open, closed, and contains $i$), we have $\ord_w(g) = +\infty$ for all $w \in \C$.
+Thus for every $w \in \C$, $g$ vanishes on a punctured neighborhood of $w$, which means $f(\zeta + P) = f(\zeta)$ on a punctured neighborhood of $w$ and therefore
+\begin{equation}\label{eq:ord-periodic}
+  \ord_{w + P}(f) = \ord_w(f) \qquad (w \in \C).
+\end{equation}
+By induction on~\eqref{eq:ord-periodic}, $\ord_{z + kP}(f) = \ord_z(f)$ for every $z \in \C$ and every $k \in \N$.
+
+Now let $\Omega \subset \C$ be the finite set of ray generators, and suppose for contradiction that $f$ has a pole $z$ ($\ord_z(f) < 0$) with $\im z \ne 0$.
+For each $k \in \{0, 1, \dots, |\Omega|\}$, we have $\ord_{z + kP}(f) = \ord_z(f) < 0$, so there exist $\omega_k \in \Omega \setminus \{0\}$ and $t_k \in \R_{\ge 0}$ such that $z + kP = t_k \omega_k$.
+Since $|\{0, 1, \dots, |\Omega|\}| = |\Omega| + 1 > |\Omega|$, the pigeonhole principle yields distinct $k_1 \ne k_2$ in $\{0, 1, \dots, |\Omega|\}$ with $\omega_{k_1} = \omega_{k_2} =: \omega$.
+Taking imaginary parts of $z + k_j P = t_j \omega$ ($j = 1, 2$) and using $k_j P \in \R$ gives
+\[
+  t_1 \im \omega = \im z = t_2 \im \omega.
+\]
+Because $\im z \ne 0$, we must have $\im \omega \ne 0$, and cancelling $\im \omega$ yields $t_1 = t_2$.
+Hence $z + k_1 P = t_1 \omega = t_2 \omega = z + k_2 P$, and since $P = 2\pi \ne 0$ we obtain $k_1 = k_2$, a contradiction.
+Therefore $\im(z^1) = \im z = 0$ for every pole $z$ of $f$.
+\end{proof}
+
+\section{Extensions and Concluding Remarks}\label{sec:remarks}
+
+The informal remarks below situate Theorems~\ref{thm:main}--\ref{thm:d1} within the wider landscape of fractional-frequency exponential series; they are not required for the proofs above.
+
+\begin{remark}[Counterexamples for every $d \ge 2$ and every lower-half-plane direction]\label{rem:general-d}
+The phenomenon in Theorems~\ref{thm:main} and~\ref{thm:sharp} persists for every integer $d \ge 2$ and every direction in the closed lower half-plane that is not a $d$-th root of $\R$.
+Indeed, for $d \ge 2$ and $\re s > 0$, applying the Mellin--Cahen formula $e^{-y} = \frac{1}{2\pi i}\int_{(c)} \Gamma(w) y^{-w}\,dw$ ($c > 1$) to
+\[
+  F_d(s) := \sum_{n=1}^{\infty} n^{-(d-1)/d} e^{-s n^{1/d}}
+  = \frac{1}{2\pi i} \int_{(c)} \Gamma(w)\, \zeta\!\left(\frac{w + d - 1}{d}\right) s^{-w}\,dw
+\]
+and shifting the contour to $-\infty$ picks up the simple pole of $\zeta$ at $(w + d - 1)/d = 1$ (namely $w = 1$, with residue $d/s$) and the simple poles of $\Gamma$ at $w = -k$ ($k \ge 0$), yielding
+\[
+  F_d(s) = \frac{d}{s} + E_d(s), \qquad
+  E_d(s) := \sum_{k=0}^{\infty} \frac{(-s)^k}{k!}\, \zeta\!\left(\frac{d - 1 - k}{d}\right).
+\]
+By Riemann's functional equation and Stirling's formula, $\bigl|\zeta\bigl((d - 1 - k)/d\bigr)\bigr| / k!$ decays like $(k!)^{-(d-1)/d}$ up to exponential factors, so for every $d \ge 2$ the remainder $E_d$ is an entire function of order $d/(d - 1)$ (recovering order~$2$ when $d = 2$).
+Consequently, for any $d \ge 2$ and any $z_0 \in \C$ with $\im z_0 < 0$ and $\im(z_0^d) \ne 0$ (for example $z_0 = e^{-i\theta}$ with $\theta \in (0, \pi) \setminus \frac{\pi}{d}\Z$), setting $a_n = n^{-(d-1)/d}(1 + e^{i z_0 n^{1/d}})$ satisfies $|a_n| \le 2 n^{-(d-1)/d}$, has exact open convergence half-plane $\mathbb{H}$, and extends to a meromorphic function on $\C$ with simple poles precisely at $\{0, z_0\} \subset \R_{\ge 0} z_0$ (of residue $di$) and $\im(z_0^d) \ne 0$.
+\end{remark}
+
+\begin{remark}[Infinitely many simple poles along a single ray]\label{rem:infinite-poles}
+One might also ask whether requiring infinitely many simple poles restores the constraint $\im(z^d) = 0$.
+It does not: in the proof of Lemma~\ref{lem:tailJ-entire} and Proposition~\ref{prop:E-entire}, the remainder $E(s)$ has growth order~$2$ (bounded by $C e^{C' |s|^2}$ on $\C$).
+Choosing rapidly decaying positive weights such as $c_0 = 1$ and $c_m = e^{-m^3}$ for $m \ge 1$, the superposition
+\begin{align*}
+  a_n &= \frac{1}{\sqrt{n}} \sum_{m=0}^{\infty} c_m e^{-m(1+i)\sqrt{n}}, \\
+  f(z) &= \sum_{m=0}^{\infty} c_m \left(\frac{2i}{z - m z_0} + E\bigl(-i(z - m z_0)\bigr)\right)
+\end{align*}
+(with $z_0 = 1 - i$) satisfies $|a_n| = O(n^{-1/2})$, has exact open convergence half-plane $\mathbb{H}$, and converges locally uniformly away from $\{m(1 - i) : m \ge 0\}$ to a meromorphic function on $\C$ with infinitely many simple poles, precisely $\{m(1 - i) : m \ge 0\} \subset \R_{\ge 0}(1 - i)$, none of the nonzero poles satisfying $\im(z^2) = 0$.
+\end{remark}
+
+\begin{remark}[Contrast with arithmetic nonlinear twists]\label{rem:selberg}
+In the Kaczorowski--Perelli theory of nonlinear twists of the Selberg class~\cite{KP1999,KP2005}, the coefficients $(a_n)$ possess a Dirichlet series $\sum_{n=1}^{\infty} a_n n^{-w}$ admitting meromorphic continuation with polynomial growth in vertical strips and a functional equation.
+By contrast, for $a_n = n^{-1/2} e^{-(1+i)\sqrt{n}}$ the factor $e^{-(1+i)\sqrt{n}}$ breaks this Dirichlet-series structure (its Mellin series reflects the singularity at $z_0 = 1 - i$).
+Thus Theorems~\ref{thm:main}--\ref{thm:d1} show that without auxiliary Dirichlet-series or arithmetic hypotheses on $(a_n)$, passing from $d = 1$ to $d \ge 2$ destroys the $2\pi$-periodicity rigidity completely and imposes no angular restriction on isolated simple poles in the lower half-plane, even when all poles lie on a single ray.
+Determining minimal analytic conditions on the associated Dirichlet series $\sum_{n=1}^{\infty} a_n n^{-w}$ that enforce $\im(z^d) = 0$ remains an interesting direction.
+\end{remark}
+
+\section{Formal Verification in Lean 4}\label{sec:lean}
+
+All definitions, lemmas, and theorems in Sections~\ref{sec:intro}--\ref{sec:proofs} have been formalized in Lean~4 against Mathlib in the self-contained 1,648-line module \lcode{Mathoverflow498254.lean} (namespace \lcode{Mathoverflow498254}), paired with the 70-line specification \lcode{Challenge.lean} and mechanically checked with \lcode{comparator}.
+The formalization uses zero \lcode{sorry}, zero custom axioms, zero \lcode{decide} or \lcode{native\_decide} calls, and zero heartbeat-limit overrides; \lcode{\#print axioms} confirms that all three exported theorems depend solely on Lean's three standard axioms \lcode{propext}, \lcode{Classical.choice}, and \lcode{Quot.sound}.
+Table~\ref{tab:lean} records the exact alignment between the results of this paper and declarations in \lcode{Mathoverflow498254.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Correspondence between paper statements and Lean~4 declarations in \lcode{Mathoverflow498254.lean}.}\label{tab:lean}
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+Paper reference & Lean~4 declaration (\lcode{Mathoverflow498254.*}) & Line \\
+\midrule
+Equation~\eqref{eq:term-def} & \lcode{term} & 51 \\
+Lemma~\ref{lem:bern} & \lcode{exists\_bern\_series} & 102 \\
+Lemma~\ref{lem:compact-holo} & \lcode{differentiable\_intervalIntegral\_exp\_mul} & 167 \\
+Equations~\eqref{eq:J0-def}--\eqref{eq:Jk-rec} & \lcode{tailJ} & 252 \\
+Lemma~\ref{lem:tailJ-entire} & \lcode{differentiable\_tailJ}, \lcode{norm\_tailJ\_uniform\_bound} & 259, 280 \\
+Lemma~\ref{lem:tailJ-real} & \lcode{tailJ\_eq\_real\_integral} & 347 \\
+Equation~\eqref{eq:E-def} & \lcode{kernelLow}, \lcode{entireRem} & 507, 560 \\
+Proposition~\ref{prop:E-entire} & \lcode{differentiable\_entireRem} & 565 \\
+Lemma~\ref{lem:laplace} & \lcode{gaussian\_laplace\_integral} & 593 \\
+Lemma~\ref{lem:real-series} & \lcode{real\_series\_eq} & 771 \\
+Proposition~\ref{prop:complex-series} & \lcode{complex\_series\_hasSum} & 1076 \\
+Theorem~\ref{thm:main} & \lcode{mathoverflow\_498254} & 1235 \\
+Theorem~\ref{thm:sharp} & \lcode{mathoverflow\_498254\_sharp} & 1345 \\
+Theorem~\ref{thm:d1} & \lcode{mathoverflow\_498254\_d\_eq\_one} & 1533 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Acknowledgments}
+Proof discovery, Lean~4 formalization, and manuscript preparation were carried out collaboratively by the first author and Gemini (Google DeepMind), with every theorem independently verified by the Lean~4 kernel and \lcode{comparator}.
+
+\begin{thebibliography}{9}
+
+\bibitem{Furman2025}
+R.~Furman, \emph{Singularities of exponential series $\sum a_n \exp(i \sqrt{n}\, z)$}, MathOverflow question~498254 (2025), \url{https://mathoverflow.net/questions/498254}.
+
+\bibitem{KP1999}
+J.~Kaczorowski and A.~Perelli, \emph{On the structure of the Selberg class, I: $0 \le d \le 1$}, Acta Math.\ \textbf{183} (1999), no.~2, 291--347.
+
+\bibitem{KP2005}
+J.~Kaczorowski and A.~Perelli, \emph{On the structure of the Selberg class, VI: non-linear twists}, Acta Arith.\ \textbf{116} (2005), no.~4, 315--374.
+
+\bibitem{Mathlib}
+The mathlib Community, \emph{The Lean mathematical library}, Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020), ACM, New York, 2020, pp.~367--381.
+
+\end{thebibliography}
+
+\end{document}

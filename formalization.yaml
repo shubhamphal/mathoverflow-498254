@@ -1,0 +1,117 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Disproof of Furman's Conjecture on Poles of Exponential Series with Fractional-Power Frequencies (MathOverflow 498254)"
+  description: >-
+    Unconditional Lean 4 resolution of MathOverflow question 498254 (R. Furman,
+    July 2025) on the angular distribution of poles of meromorphically continued
+    exponential series sum_{n >= 1} a_n exp(i n^(1/d) z), with companion AMS
+    LaTeX paper in paper/mathoverflow_498254.tex. Proves that
+    F(s) = sum_{n >= 1} exp(-s sqrt(n)) / sqrt(n) extends globally to 2/s + E(s)
+    with E entire on C, disproves the conjecture at d = 2 both via a single
+    simple pole at z_0 = 1 - i and via a single-ray polynomial-decay example
+    (|a_n| <= 2/sqrt(n)) with exact convergence half-plane {Im z > 0} and simple
+    poles {0, 1 - i}, and establishes the positive theorem at d = 1 for poles of
+    arbitrary order.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.CV", "math.NT"]
+  msc2020: ["30B50", "30D30", "11M41"]
+
+sources:
+  - title: "Poles of Exponential Series with Frequencies n^(1/d): A Resolution of MathOverflow Question 498254"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_498254.tex"
+    relationship: "other"
+    note: "Original disproof and d = 1 vs. d >= 2 dichotomy first presented here together with its standalone AMS LaTeX exposition (paper/mathoverflow_498254.tex, paper/mathoverflow_498254.pdf)."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Singularities of exponential series sum a_n exp(i sqrt(n) z)"
+    contributors:
+      - name: "Ralph Furman"
+        role: "problem-proposer"
+    id: "https://mathoverflow.net/questions/498254"
+    type: "web post"
+    location: "https://mathoverflow.net/questions/498254"
+    relationship: "background"
+    note: "MathOverflow question 498254 (July 2025) conjecturing that if sum_{n >= 1} a_n exp(i n^(1/d) z) extends meromorphically with simple poles on finitely many rays through 0, then all such rays are d-th roots of R."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+  - title: "On the structure of the Selberg class, VI: non-linear twists"
+    authors:
+      - "Jerzy Kaczorowski"
+      - "Alberto Perelli"
+    id: "https://doi.org/10.4064/aa116-4-1"
+    type: "article"
+    location: "Acta Arithmetica 116 (2005), no. 4, 315-374"
+    relationship: "background"
+    note: "Analytic number theory background on meromorphic continuation of nonlinear exponential twists with frequencies n^(1/d) in the Selberg class."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+status:
+  scope: >-
+    Complete, self-contained unconditional disproof of Furman's conjecture
+    (MathOverflow 498254) in the meromorphic simple-pole formulation at d = 2,
+    together with the strengthened single-ray example having |a_n| <= 2/sqrt(n)
+    and exact open convergence half-plane {Im z > 0}, and the complete positive
+    theorem at d = 1 for poles of arbitrary order. Identifying additional
+    Dirichlet-series hypotheses on (a_n) that restore angular rigidity for
+    d >= 2 remains open.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system generating the mathematical counterexample and dichotomy proof, Lean 4 formalization, independent statement and axiom verification, and companion LaTeX paper, with Lean 4 kernel checking against Mathlib."
+      cost:
+        wall_time: "approximately 45 minutes end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from MathOverflow question 498254; contour-free Gaussian-Laplace and Bernoulli-series entire continuation constructed and formalized in Lean 4 without sorry, decide, native_decide, or non-standard axioms, and audited independently."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered the counterexample and sharp-abscissa strengthening, wrote Mathoverflow498254.lean, and prepared paper/mathoverflow_498254.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and comparator (zero sorry, zero decide/native_decide, zero maxHeartbeats overrides, strictly standard axioms propext, Classical.choice, Quot.sound), verbatim fidelity audit against MathOverflow question 498254, and programmatic declaration-level alignment check against paper/mathoverflow_498254.tex."
+
+alignment:
+  namespace: "Mathoverflow498254"
+  statements:
+    - source: "Theorem 1.1 (paper/mathoverflow_498254.tex); disproof of Furman's conjecture (MathOverflow 498254)"
+      lean: "Mathoverflow498254.mathoverflow_498254"
+      module: "Mathoverflow498254"
+      status: "proved"
+      note: "Exact negation of the conjecture via d = 2, a_n = exp(-(1+i)*sqrt(n))/sqrt(n), and unique simple pole z_0 = 1 - i."
+    - source: "Theorem 1.2 (paper/mathoverflow_498254.tex); sharp-abscissa polynomial-decay single-ray counterexample"
+      lean: "Mathoverflow498254.mathoverflow_498254_sharp"
+      module: "Mathoverflow498254"
+      status: "proved"
+      note: "Exhibits a_n = (1 + exp(-(1+i)*sqrt(n)))/sqrt(n) with ||a_n|| <= 2/sqrt(n), exact convergence half-plane {Im z > 0}, and simple poles {0, 1 - i} on R_{>= 0}*(1 - i)."
+    - source: "Theorem 1.3 (paper/mathoverflow_498254.tex); positive d = 1 theorem for poles of arbitrary order"
+      lean: "Mathoverflow498254.mathoverflow_498254_d_eq_one"
+      module: "Mathoverflow498254"
+      status: "proved"
+      note: "Proves Im(z^1) = 0 for every pole z of any meromorphic continuation of sum_{n >= 1} a_n exp(i n z) whose poles lie on finitely many rays."
+
+acknowledgements: "Built with Lean 4 and Mathlib by the mathlib community. Problem statement sourced from MathOverflow question 498254 (asked by Ralph Furman)."
